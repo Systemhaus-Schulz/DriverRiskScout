@@ -1,0 +1,319 @@
+[
+  {
+    "Name": "Microsoft Defender Antivirus",
+    "Services": [
+      "WinDefend",
+      "WdNisSvc"
+    ],
+    "Processes": [
+      "MsMpEng",
+      "NisSrv"
+    ],
+    "Applications": [
+      "*Microsoft Defender*"
+    ],
+    "Publishers": [
+      "Microsoft Corporation"
+    ],
+    "DriverPatterns": [
+      "WdBoot.sys",
+      "WdFilter.sys",
+      "WdNisDrv.sys"
+    ]
+  },
+  {
+    "Name": "Microsoft Defender for Endpoint",
+    "Services": [
+      "Sense"
+    ],
+    "Processes": [
+      "MsSense",
+      "SenseIR"
+    ],
+    "Applications": [
+      "*Defender for Endpoint*"
+    ],
+    "Publishers": [
+      "Microsoft Corporation"
+    ],
+    "DriverPatterns": [
+      "MsSecFlt.sys",
+      "MsSense*.sys"
+    ]
+  },
+  {
+    "Name": "Sophos",
+    "Services": [
+      "Sophos*",
+      "SAVService",
+      "SEDService"
+    ],
+    "Processes": [
+      "Sophos*",
+      "SEDService",
+      "SavService"
+    ],
+    "Applications": [
+      "*Sophos*"
+    ],
+    "Publishers": [
+      "Sophos*"
+    ],
+    "DriverPatterns": [
+      "Sophos*.sys"
+    ]
+  },
+  {
+    "Name": "CrowdStrike Falcon",
+    "Services": [
+      "CSFalconService"
+    ],
+    "Processes": [
+      "CSFalconService",
+      "CSFalconContainer"
+    ],
+    "Applications": [
+      "*CrowdStrike*",
+      "*Falcon Sensor*"
+    ],
+    "Publishers": [
+      "CrowdStrike*"
+    ],
+    "DriverPatterns": [
+      "CSAgent.sys",
+      "CSDeviceControl*.sys"
+    ]
+  },
+  {
+    "Name": "SentinelOne",
+    "Services": [
+      "SentinelAgent",
+      "SentinelHelperService",
+      "SentinelStaticEngine"
+    ],
+    "Processes": [
+      "SentinelAgent",
+      "SentinelServiceHost",
+      "SentinelStaticEngine"
+    ],
+    "Applications": [
+      "*SentinelOne*",
+      "*Sentinel Agent*"
+    ],
+    "Publishers": [
+      "SentinelOne*"
+    ],
+    "DriverPatterns": [
+      "Sentinel*.sys"
+    ]
+  },
+  {
+    "Name": "ESET",
+    "Services": [
+      "ekrn",
+      "ESET*"
+    ],
+    "Processes": [
+      "ekrn",
+      "egui",
+      "ecls"
+    ],
+    "Applications": [
+      "*ESET*"
+    ],
+    "Publishers": [
+      "ESET*"
+    ],
+    "DriverPatterns": [
+      "eamonm.sys",
+      "ehdrv.sys",
+      "epfwwfp.sys"
+    ]
+  },
+  {
+    "Name": "Bitdefender",
+    "Services": [
+      "vsserv",
+      "bdservicehost",
+      "EPIntegrationService"
+    ],
+    "Processes": [
+      "vsserv",
+      "bdservicehost"
+    ],
+    "Applications": [
+      "*Bitdefender*"
+    ],
+    "Publishers": [
+      "Bitdefender*"
+    ],
+    "DriverPatterns": [
+      "bd*.sys",
+      "gzflt.sys"
+    ]
+  },
+  {
+    "Name": "Trend Micro",
+    "Services": [
+      "Trend*",
+      "ntrtscan",
+      "TmCCSF"
+    ],
+    "Processes": [
+      "NTRTScan",
+      "PccNTMon",
+      "TmCCSF"
+    ],
+    "Applications": [
+      "*Trend Micro*"
+    ],
+    "Publishers": [
+      "Trend Micro*"
+    ],
+    "DriverPatterns": []
+  },
+  {
+    "Name": "Trellix / McAfee",
+    "Services": [
+      "McAfee*",
+      "Trellix*",
+      "mfemms"
+    ],
+    "Processes": [
+      "mfemms",
+      "masvc",
+      "mcshield"
+    ],
+    "Applications": [
+      "*McAfee*",
+      "*Trellix*"
+    ],
+    "Publishers": [
+      "McAfee*",
+      "Trellix*"
+    ],
+    "DriverPatterns": []
+  },
+  {
+    "Name": "Symantec / Broadcom",
+    "Services": [
+      "SepMasterService",
+      "Symantec*"
+    ],
+    "Processes": [
+      "ccSvcHst",
+      "Smc"
+    ],
+    "Applications": [
+      "*Symantec*",
+      "*Endpoint Protection*"
+    ],
+    "Publishers": [
+      "Broadcom*",
+      "Symantec*"
+    ],
+    "DriverPatterns": []
+  },
+  {
+    "Name": "Malwarebytes",
+    "Services": [
+      "MBAMService"
+    ],
+    "Processes": [
+      "MBAMService",
+      "Malwarebytes"
+    ],
+    "Applications": [
+      "*Malwarebytes*"
+    ],
+    "Publishers": [
+      "Malwarebytes*"
+    ],
+    "DriverPatterns": []
+  },
+  {
+    "Name": "Fortinet",
+    "Services": [
+      "FortiEDR*",
+      "FortiClient*"
+    ],
+    "Processes": [
+      "FortiEDR*",
+      "FortiClient*"
+    ],
+    "Applications": [
+      "*FortiEDR*",
+      "*FortiClient*"
+    ],
+    "Publishers": [
+      "Fortinet*"
+    ],
+    "DriverPatterns": []
+  },
+  {
+    "Name": "Palo Alto Cortex XDR",
+    "Services": [
+      "cyserver",
+      "Cortex*",
+      "Traps"
+    ],
+    "Processes": [
+      "cyserver",
+      "Cortex*",
+      "Traps"
+    ],
+    "Applications": [
+      "*Cortex XDR*",
+      "*Traps*"
+    ],
+    "Publishers": [
+      "Palo Alto Networks*"
+    ],
+    "DriverPatterns": [
+      "cyvrmtgn.sys",
+      "tdevmon.sys"
+    ]
+  },
+  {
+    "Name": "VMware Carbon Black",
+    "Services": [
+      "CbDefense",
+      "RepMgr",
+      "CarbonBlack*"
+    ],
+    "Processes": [
+      "CbDefense",
+      "RepMgr"
+    ],
+    "Applications": [
+      "*Carbon Black*"
+    ],
+    "Publishers": [
+      "VMware*",
+      "Carbon Black*"
+    ],
+    "DriverPatterns": [
+      "Cb*.sys"
+    ]
+  },
+  {
+    "Name": "Cisco Secure Endpoint",
+    "Services": [
+      "CiscoAMP*",
+      "Immunet*"
+    ],
+    "Processes": [
+      "sfc",
+      "iptray",
+      "agent"
+    ],
+    "Applications": [
+      "*Cisco Secure Endpoint*",
+      "*AMP for Endpoints*"
+    ],
+    "Publishers": [
+      "Cisco*"
+    ],
+    "DriverPatterns": []
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "ProfileId": "phantomkiller-bootrepair",
+    "Project": "PhantomKiller",
+    "DriverNames": ["BootRepair.sys", "PhantomKiller.sys"],
+    "SHA256": ["5ab36c116767eaae53a466fbc2dae7cfd608ed77721f65e83312037fbd57c946"],
+    "Devices": ["BootRepair"],
+    "Ioctls": ["0x222014"],
+    "Imports": ["PsLookupProcessByProcessId", "ObOpenObjectByPointer", "ZwTerminateProcess"],
+    "Capability": "Process termination",
+    "RiskContext": "Signed Lenovo BootRepair driver exposed as an unrestricted process-termination primitive in the referenced research.",
+    "Source": "https://git.redteamfortress.com/j3h4ck/PhantomKiller"
+  },
+  {
+    "ProfileId": "defenderkiller-ksldriver",
+    "Project": "DefenderKiller",
+    "DriverNames": ["KSLDriver.sys", "KSLDriver_2011.sys"],
+    "SHA256": ["d5764d24e78914ab2a9db6b24e323342d0b37998f43add1a9e49b00992b0d645"],
+    "Devices": ["DefenderKiller"],
+    "Ioctls": ["0x222044"],
+    "Imports": ["ZwTerminateProcess"],
+    "Capability": "Process termination",
+    "RiskContext": "Microsoft Malware Protection KSLDriver sample used by the referenced research as a kernel process-termination primitive.",
+    "Source": "https://git.redteamfortress.com/j3h4ck/DefenderKiller"
+  },
+  {
+    "ProfileId": "pplshade-lecoma",
+    "Project": "PPLShade",
+    "DriverNames": ["LECOMAx64.sys"],
+    "SHA256": ["0f2dff4116a84241d8cafe534b63454fb4ea26272da8977be03670701ec6631c"],
+    "Devices": ["LECOMA64_2"],
+    "Ioctls": [],
+    "Imports": ["MmMapIoSpace"],
+    "Capability": "Physical memory mapping / PPL tamper enabler",
+    "RiskContext": "Driver listed by PPLShade research as providing physical-memory mapping used for kernel-memory manipulation.",
+    "Source": "https://git.redteamfortress.com/j3h4ck/PPLShade"
+  },
+  {
+    "ProfileId": "pplshade-ipctype",
+    "Project": "PPLShade",
+    "DriverNames": ["ipctype.sys"],
+    "SHA256": ["8e2acce10d704c8b511c8b6211a2be5d8e4ade91ebcbda2ac10018e4c0ae99fb"],
+    "Devices": ["IPCType"],
+    "Ioctls": [],
+    "Imports": ["MmMapIoSpace"],
+    "Capability": "Physical memory mapping / PPL tamper enabler",
+    "RiskContext": "Driver listed by PPLShade research as providing physical-memory mapping used for kernel-memory manipulation.",
+    "Source": "https://git.redteamfortress.com/j3h4ck/PPLShade"
+  },
+  {
+    "ProfileId": "pplshade-mtxc9cb",
+    "Project": "PPLShade",
+    "DriverNames": ["mtxC9CB.sys"],
+    "SHA256": ["0414c0d5bb6ddbcc84b3d59ce411acf1ed8b17d17054c6192e0a7594b5146d60"],
+    "Devices": ["DosMtxVxd"],
+    "Ioctls": [],
+    "Imports": ["MmMapIoSpace"],
+    "Capability": "Physical memory mapping / PPL tamper enabler",
+    "RiskContext": "Driver listed by PPLShade research as providing physical-memory mapping used for kernel-memory manipulation.",
+    "Source": "https://git.redteamfortress.com/j3h4ck/PPLShade"
+  }
+]

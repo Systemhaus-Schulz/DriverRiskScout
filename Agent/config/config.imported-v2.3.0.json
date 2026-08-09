@@ -1,0 +1,66 @@
+{
+  "Version": 1,
+  "Mode": "Local",
+  "Scan": {
+    "IncludeStopped": true,
+    "DriverStore": true,
+    "EventLogs": true,
+    "LookbackDays": 30,
+    "EnableNvdLookup": true,
+    "EnableYara": false,
+    "YaraExecutable": "",
+    "EnableDeviceAclProbe": false,
+    "MaxDeviceAclProbes": 10,
+    "EnableOnlineCertificateRevocation": true,
+    "EnableExploitIntel": true,
+    "EnableExploitIntelOnline": true,
+    "ExploitDbPath": "profiles\\exploit-db.json",
+    "GenerateSigmaRules": true
+  },
+  "Output": {
+    "Root": "./reports",
+    "KeepReportsDays": 30,
+    "IncludeFullInventoryInAgentPayload": false,
+    "Html": true,
+    "Json": true,
+    "Csv": true
+  },
+  "State": {
+    "Root": "./state",
+    "CacheRoot": "./state/cache",
+    "SpoolRoot": "./state/spool",
+    "SuppressInitialChangeEvents": true
+  },
+  "Collector": {
+    "Enabled": false,
+    "Url": "https://drs-server.example.local:8443",
+    "ApiKeyEnvironmentVariable": "DRS_COLLECTOR_API_KEY",
+    "SkipCertificateCheck": false,
+    "TimeoutSeconds": 30,
+    "RetrySpoolBeforeScan": true
+  },
+  "Wazuh": {
+    "Enabled": false,
+    "OutputPath": "C:\\Program Files (x86)\\ossec-agent\\active-response\\bin\\drs-events.ndjson"
+  },
+  "Performance": {
+    "MaxParallelism": 4,
+    "IncrementalState": true
+  },
+  "ExitCodes": {
+    "Medium": 1,
+    "High": 2,
+    "Critical": 3,
+    "Partial": 4,
+    "Error": 5
+  },
+  "Identity": {
+    "Site": "",
+    "Tags": []
+  },
+  "Investigation": {
+    "GenerateDetailPages": true,
+    "IncludeGitHubSearchLinks": true,
+    "IncludeSafeValidationCommands": true
+  }
+}

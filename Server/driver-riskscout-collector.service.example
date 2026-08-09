@@ -1,0 +1,22 @@
+[Unit]
+Description=DriverRiskScout Collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=drs
+Group=drs
+WorkingDirectory=/opt/DriverRiskScout/Server
+EnvironmentFile=/etc/driver-riskscout-collector.env
+ExecStart=/opt/DriverRiskScout/venv/bin/python /opt/DriverRiskScout/Server/run.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/driver-riskscout
+
+[Install]
+WantedBy=multi-user.target

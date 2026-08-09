@@ -1,0 +1,7 @@
+# Example only. Replace hostname and certificate strategy.
+drs.example.local {
+    reverse_proxy 127.0.0.1:8088
+    request_body {
+        max_size 30MB
+    }
+}

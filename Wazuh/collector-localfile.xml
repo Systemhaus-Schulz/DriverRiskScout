@@ -1,0 +1,7 @@
+<!-- Optional: if DriverRiskScout Collector and Wazuh Manager share the same Linux host,
+     monitor the Collector's central Wazuh NDJSON output. Adapt path to the bind mount. -->
+<localfile>
+  <location>/opt/DriverRiskScout/server-data/wazuh/driver-risk-scout.ndjson</location>
+  <log_format>json</log_format>
+  <label key="@source">driver_risk_scout_collector</label>
+</localfile>

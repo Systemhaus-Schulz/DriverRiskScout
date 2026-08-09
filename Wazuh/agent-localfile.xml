@@ -1,0 +1,6 @@
+<!-- Add inside <ossec_config> on the Windows Wazuh agent. -->
+<localfile>
+  <location>C:\ProgramData\DriverRiskScout\wazuh-driver-findings.ndjson</location>
+  <log_format>json</log_format>
+  <label key="@source">driver_risk_scout</label>
+</localfile>

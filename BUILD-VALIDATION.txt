@@ -1,0 +1,33 @@
+DriverRiskScout 2.3.4 - BUILD VALIDATION
+================================================
+
+PASS  Reserved PowerShell automatic variable name $Matches is not used by ExploitIntel.psm1
+PASS  Research maturity parameter renamed to $ResearchRecords
+PASS  Local exploit-intel list renamed to $intelRecords
+PASS  All list materialization uses $intelRecords.ToArray()
+PASS  Native regression deliberately creates automatic $Matches Hashtable
+PASS  Hashtable/OrderedHashtable JSON accessor fix from 2.3.3 retained
+PASS  PowerShell 7.6 generic-list fix from 2.3.1 retained
+PASS  StrictMode property-access fix from 2.3.2 retained
+PASS  Bundled DB contains afd.sys -> CVE-2023-21768
+PASS  JSON validation
+PASS  Wazuh XML validation
+PASS  Python compile: Server/app.py
+
+Root cause:
+$Matches is a PowerShell automatic variable populated by regex -match.
+PowerShell variable names are case-insensitive, so the Exploit Intel variable
+$matches referred to the same automatic variable. A -match operation therefore
+replaced the List[object] with a Hashtable; the subsequent .ToArray() call
+failed exactly as observed.
+
+Native Windows validation:
+    .\Test-DriverRiskScout.ps1
+
+Expected:
+    Generic List[object] regression: OK
+    Exploit Intelligence hashtable regression: OK
+    Automatic $Matches collision regression: OK
+    Exploit Intelligence smoke test: OK
+    Sigma generator smoke test: OK
+    Investigation module smoke test: OK

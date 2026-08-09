@@ -1,0 +1,20 @@
+{
+  "product_version": "2.3.0",
+  "imported_sources": [
+    {
+      "name": "exploit-db.json",
+      "sha256": "bcf5110dfa670b053f5c38b211f84747df5dcddd172b26dbd0db8985116ca59d",
+      "integration": "Copied verbatim to Agent/profiles/exploit-db.json; parsed as untrusted research data."
+    },
+    {
+      "name": "config-v2.3.0.json",
+      "sha256": "fd194103429cc14a5408924dd9bb4b81c753fdfb908ad1a6e062bd3ac8fb2576",
+      "integration": "Migrated to Agent/config/config.imported-v2.3.0.json; secure Collector secret handling retained."
+    },
+    {
+      "name": "DriverRiskScout-v2.3.0.ps1",
+      "sha256": "7f9c01bc58065f575bce6d595849b3c75b789f4a0d642d2ec44474549c9b9a60",
+      "integration": "Reviewed as feature source; exploit-intel and Sigma concepts reimplemented modularly; script not copied verbatim."
+    }
+  ]
+}

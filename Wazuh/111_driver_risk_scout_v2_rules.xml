@@ -1,0 +1,145 @@
+<group name="driver_risk_scout,windows,vulnerability_detection,">
+  <rule id="111000" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="driver_risk_scout.type">.+</field>
+    <description>DriverRiskScout v2 JSON event grouping.</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="111010" level="3">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^summary$</field>
+    <description>DriverRiskScout scan completed on $(driver_risk_scout.computer): known=$(driver_risk_scout.known), critical=$(driver_risk_scout.critical), high=$(driver_risk_scout.high), medium=$(driver_risk_scout.medium).</description>
+    <group>driver_inventory,</group>
+  </rule>
+
+  <rule id="111020" level="7">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^finding$</field>
+    <field name="driver_risk_scout.priority">^Medium$</field>
+    <description>DriverRiskScout medium driver exposure: $(driver_risk_scout.driver) on $(driver_risk_scout.computer).</description>
+    <group>driver_risk,</group>
+  </rule>
+
+  <rule id="111021" level="10">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^finding$</field>
+    <field name="driver_risk_scout.priority">^High$</field>
+    <description>DriverRiskScout HIGH driver exposure: $(driver_risk_scout.driver) on $(driver_risk_scout.computer), score=$(driver_risk_scout.score).</description>
+    <group>driver_risk,known_vulnerable_driver,</group>
+  </rule>
+
+  <rule id="111022" level="12">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^finding$</field>
+    <field name="driver_risk_scout.priority">^Critical$</field>
+    <description>DriverRiskScout CRITICAL driver exposure: $(driver_risk_scout.driver) on $(driver_risk_scout.computer), score=$(driver_risk_scout.score).</description>
+    <group>driver_risk,known_vulnerable_driver,</group>
+  </rule>
+
+  <rule id="111023" level="12">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^finding$</field>
+    <field name="driver_risk_scout.classification">^Known$</field>
+    <field name="driver_risk_scout.running">^true$</field>
+    <description>Known vulnerable driver is currently running: $(driver_risk_scout.driver) on $(driver_risk_scout.computer).</description>
+    <group>driver_risk,known_vulnerable_driver,loaded_driver,</group>
+  </rule>
+
+  <rule id="111024" level="11">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.microsoft_blocklist_exact">^true$</field>
+    <description>Exact Microsoft vulnerable-driver blocklist match: $(driver_risk_scout.driver) on $(driver_risk_scout.computer).</description>
+    <group>driver_risk,microsoft_driver_blocklist,</group>
+  </rule>
+
+  <rule id="111025" level="11">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.threat_profile_confidence">Exact</field>
+    <description>Exact curated BYOVD research-profile match: $(driver_risk_scout.threat_profile), driver=$(driver_risk_scout.driver), host=$(driver_risk_scout.computer).</description>
+    <group>driver_risk,byovd,threat_intelligence,</group>
+  </rule>
+
+  <rule id="111030" level="5">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^driver_new$</field>
+    <description>New driver observed by DriverRiskScout on $(driver_risk_scout.computer): $(driver_risk_scout.path).</description>
+    <group>driver_change,</group>
+  </rule>
+
+  <rule id="111031" level="9">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^driver_hash_changed$</field>
+    <description>Driver hash changed on $(driver_risk_scout.computer): $(driver_risk_scout.path).</description>
+    <group>driver_change,integrity,</group>
+  </rule>
+
+  <rule id="111032" level="5">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^(driver_removed|driver_state_changed)$</field>
+    <description>Driver state changed on $(driver_risk_scout.computer): $(driver_risk_scout.path).</description>
+    <group>driver_change,</group>
+  </rule>
+
+  <rule id="111040" level="7">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^protection_changed$</field>
+    <description>Endpoint protection setting changed on $(driver_risk_scout.computer): $(driver_risk_scout.protection) $(driver_risk_scout.old) -> $(driver_risk_scout.new).</description>
+    <group>security_posture,</group>
+  </rule>
+
+  <rule id="111041" level="13">
+    <if_sid>111040</if_sid>
+    <field name="driver_risk_scout.severity">^Critical$</field>
+    <description>CRITICAL protection regression on $(driver_risk_scout.computer): $(driver_risk_scout.protection) changed from $(driver_risk_scout.old) to $(driver_risk_scout.new).</description>
+    <group>security_posture,protection_regression,</group>
+  </rule>
+
+  <rule id="111050" level="4">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^security_product_added$</field>
+    <description>Security product became active on $(driver_risk_scout.computer): $(driver_risk_scout.security_product).</description>
+    <group>security_product_change,</group>
+  </rule>
+
+  <rule id="111051" level="12">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^security_product_removed$</field>
+    <description>Security product disappeared or became inactive on $(driver_risk_scout.computer): $(driver_risk_scout.security_product).</description>
+    <group>security_product_change,security_posture,</group>
+  </rule>
+
+  <rule id="111026" level="12">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^finding$</field>
+    <field name="driver_risk_scout.exploitability_level">^(High|Critical)$</field>
+    <description>DriverRiskScout high current exploitability assessment: $(driver_risk_scout.driver) on $(driver_risk_scout.computer), score=$(driver_risk_scout.exploitability_score), reachability=$(driver_risk_scout.reachability).</description>
+    <group>driver_risk,exploitability,</group>
+  </rule>
+
+  <rule id="111027" level="11">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^finding$</field>
+    <field name="driver_risk_scout.privilege_escalation_assessment">^(Threat intelligence indicates|Potential privilege escalation)</field>
+    <description>DriverRiskScout privilege-escalation relevant primitive: $(driver_risk_scout.driver) on $(driver_risk_scout.computer), assessment=$(driver_risk_scout.privilege_escalation_assessment).</description>
+    <group>driver_risk,privilege_escalation,</group>
+  </rule>
+
+
+  <rule id="111060" level="9">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^lab_validation_observation$</field>
+    <description>DriverRiskScout observed driver load/install/code-integrity telemetry for $(driver_risk_scout.driver) on $(driver_risk_scout.computer).</description>
+    <group>driver_risk,lab_validation,code_integrity,</group>
+  </rule>
+
+
+  <rule id="111029" level="7">
+    <if_sid>111000</if_sid>
+    <field name="driver_risk_scout.type">^finding$</field>
+    <field name="driver_risk_scout.public_poc_reference">^True$|^true$</field>
+    <description>DriverRiskScout public exploit/research reference exists for $(driver_risk_scout.driver) on $(driver_risk_scout.computer). This is research evidence, not proof of exploitability.</description>
+    <group>driver_risk,exploit_intel,research_reference,</group>
+  </rule>
+
+</group>
