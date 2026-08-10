@@ -15,14 +15,14 @@ function Get-DRSSigmaProperty {
 
 function New-DRSSigmaRules {
     param(
-        [Parameter(Mandatory)][array]$Findings,
+        [AllowNull()][AllowEmptyCollection()][array]$Findings=@(),
         [Parameter(Mandatory)][string]$OutputDirectory,
         [string]$ToolVersion='unknown'
     )
 
     $dir=Join-Path $OutputDirectory 'sigma-rules'
     New-Item -ItemType Directory -Path $dir -Force|Out-Null
-    $generated=New-Object System.Collections.Generic.List[object]
+    $generated=[System.Collections.Generic.List[object]]::new()
 
     foreach($f in @($Findings|Where-Object {
         $_.Classification -eq 'Known' -or $_.Priority -in @('High','Critical') -or [int](Get-DRSSigmaProperty $_ 'ExploitIntelMatchCount' 0) -gt 0
@@ -34,7 +34,7 @@ function New-DRSSigmaRules {
         $base=[regex]::Replace([IO.Path]::GetFileNameWithoutExtension($driver),'[^A-Za-z0-9_.-]','_')
         $path=Join-Path $dir "$base-$short.yml"
 
-        $refs=New-Object System.Collections.Generic.List[string]
+        $refs=[System.Collections.Generic.List[string]]::new()
         foreach($cve in @((Get-DRSSigmaProperty $f 'ExploitIntelCves' @()))){
             if($cve){$refs.Add("https://nvd.nist.gov/vuln/detail/$cve")|Out-Null}
         }

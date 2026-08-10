@@ -143,6 +143,31 @@ try{
   Write-Host "Automatic `$Matches collision regression FAILED: $($_.Exception.Message)" -ForegroundColor Red
 }
 
+# Zero-findings / clean-host regression.
+try{
+  Import-Module "$PSScriptRoot\Modules\ExploitIntel.psm1" -Force -DisableNameChecking
+  Import-Module "$PSScriptRoot\Modules\Sigma.psm1" -Force -DisableNameChecking
+
+  $emptyIntel=@(Add-DRSExploitIntel -Findings @() -DatabasePath "$PSScriptRoot\profiles\exploit-db.json" -CacheRoot "$PSScriptRoot\state-test" -EnableOnline:$false -NoNetwork)
+  if($emptyIntel.Count -ne 0){throw "Expected zero exploit-intel results for zero findings, got $($emptyIntel.Count)"}
+
+  $emptyLeads=@(Get-DRSExploitIntelInventoryLeads -Inventory @() -DatabasePath "$PSScriptRoot\profiles\exploit-db.json")
+  if($emptyLeads.Count -ne 0){throw "Expected zero research leads for zero inventory, got $($emptyLeads.Count)"}
+
+  $emptySigma=New-DRSSigmaRules -Findings @() -OutputDirectory "$PSScriptRoot\sigma-empty-test" -ToolVersion 'self-test'
+  if($emptySigma.RulesGenerated -ne 0){throw "Expected zero Sigma rules for zero findings, got $($emptySigma.RulesGenerated)"}
+
+  Remove-Item "$PSScriptRoot\state-test" -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item "$PSScriptRoot\sigma-empty-test" -Recurse -Force -ErrorAction SilentlyContinue
+  Write-Host 'Zero-findings clean-host regression: OK' -ForegroundColor Green
+}catch{
+  $failed=$true
+  Remove-Item "$PSScriptRoot\state-test" -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item "$PSScriptRoot\sigma-empty-test" -Recurse -Force -ErrorAction SilentlyContinue
+  Write-Host "Zero-findings clean-host regression FAILED: $($_.Exception.Message)" -ForegroundColor Red
+  if($_.ScriptStackTrace){Write-Host ("  Stack: " + $_.ScriptStackTrace) -ForegroundColor DarkYellow}
+}
+
 # Exploit Intelligence smoke test; local database only, no network.
 try{
   Import-Module "$PSScriptRoot\Modules\ExploitIntel.psm1" -Force -DisableNameChecking

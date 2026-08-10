@@ -20,7 +20,7 @@ if not exist "%~dp0config\config.json" (
     )
 )
 
-echo DriverRiskScout 2.3.4 - Self-Test...
+echo DriverRiskScout 2.3.5 - Self-Test...
 echo.
 pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0Test-DriverRiskScout.ps1"
 if errorlevel 1 (
@@ -32,7 +32,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo Starte DriverRiskScout 2.3.4 mit PowerShell 7...
+echo Starte DriverRiskScout 2.3.5 mit PowerShell 7...
 echo.
 
 pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0DriverRiskScout.ps1" -ConfigPath "%~dp0config\config.json"

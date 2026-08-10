@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.5
+- Fixed clean-host scans with zero prioritized findings.
+- Exploit Intelligence now accepts an empty findings collection and returns zero results instead of terminating the scan.
+- Full-inventory research-lead correlation still runs when prioritized findings are empty.
+- Sigma generation now accepts an empty findings collection and returns zero generated rules.
+- Empty investigations/research-lead JSON outputs are serialized as valid JSON arrays (`[]`).
+- Added native zero-findings/zero-inventory/zero-Sigma regression tests.
+- No vulnerability scoring or classification semantics changed.
+
 ## 2.3.4
 - Fixed collision with PowerShell's automatic `$Matches` regex variable.
 - Renamed the Exploit Intel local `$matches` collection to `$intelRecords`.

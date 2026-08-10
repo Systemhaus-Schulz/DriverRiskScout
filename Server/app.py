@@ -22,7 +22,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, ConfigDict
 
-APP_VERSION = "2.3.4"
+APP_VERSION = "2.3.5"
 DATA_DIR = Path(os.getenv("DRS_DATA_DIR", "/data"))
 DB_PATH = Path(os.getenv("DRS_DB_PATH", str(DATA_DIR / "drs.sqlite3")))
 WAZUH_PATH = Path(os.getenv("DRS_WAZUH_PATH", str(DATA_DIR / "wazuh" / "driver-risk-scout.ndjson")))

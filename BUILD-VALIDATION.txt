@@ -1,33 +1,26 @@
-DriverRiskScout 2.3.4 - BUILD VALIDATION
+DriverRiskScout 2.3.5 - BUILD VALIDATION
 ================================================
 
-PASS  Reserved PowerShell automatic variable name $Matches is not used by ExploitIntel.psm1
-PASS  Research maturity parameter renamed to $ResearchRecords
-PASS  Local exploit-intel list renamed to $intelRecords
-PASS  All list materialization uses $intelRecords.ToArray()
-PASS  Native regression deliberately creates automatic $Matches Hashtable
-PASS  Hashtable/OrderedHashtable JSON accessor fix from 2.3.3 retained
-PASS  PowerShell 7.6 generic-list fix from 2.3.1 retained
-PASS  StrictMode property-access fix from 2.3.2 retained
-PASS  Bundled DB contains afd.sys -> CVE-2023-21768
+PASS  ExploitIntel accepts zero findings
+PASS  ExploitIntel inventory correlation accepts zero inventory
+PASS  Main orchestration skips only finding enrichment when findings=0
+PASS  Full inventory research correlation still executes when findings=0
+PASS  Sigma generator accepts zero findings and returns zero rules
+PASS  Empty research/investigation JSON uses valid array serialization
+PASS  Native zero-findings clean-host regression added
+PASS  PowerShell 7.6 fixes from 2.3.1-2.3.4 retained
 PASS  JSON validation
 PASS  Wazuh XML validation
 PASS  Python compile: Server/app.py
+PASS  Collector pytest: [32m.[0m[32m                                                                        [100%][0m | [32m[32m[1m1 passed[0m[32m in 1.00s[0m[0m
 
 Root cause:
-$Matches is a PowerShell automatic variable populated by regex -match.
-PowerShell variable names are case-insensitive, so the Exploit Intel variable
-$matches referred to the same automatic variable. A -match operation therefore
-replaced the List[object] with a Hashtable; the subsequent .ToArray() call
-failed exactly as observed.
+A clean scan can legitimately produce an empty prioritized-findings collection.
+Add-DRSExploitIntel declared Findings as a Mandatory array without AllowEmptyCollection,
+so PowerShell rejected the call before the function body ran.
 
 Native Windows validation:
     .\Test-DriverRiskScout.ps1
 
-Expected:
-    Generic List[object] regression: OK
-    Exploit Intelligence hashtable regression: OK
-    Automatic $Matches collision regression: OK
-    Exploit Intelligence smoke test: OK
-    Sigma generator smoke test: OK
-    Investigation module smoke test: OK
+Expected additional line:
+    Zero-findings clean-host regression: OK
