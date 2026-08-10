@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  DriverRiskScout 2.3.4 - Windows driver exposure, security-product and policy assessment agent.
+  DriverRiskScout 2.3.5 - Windows driver exposure, security-product and policy assessment agent.
 
 .DESCRIPTION
   Runs the proven read-only kernel-driver core, enriches it with AV/EDR inventory,
@@ -28,10 +28,10 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 
 if($PSVersionTable.PSVersion.Major -lt 7){
-    throw "DriverRiskScout 2.3.4 requires PowerShell 7.x (pwsh.exe). Detected: $($PSVersionTable.PSVersion)"
+    throw "DriverRiskScout 2.3.5 requires PowerShell 7.x (pwsh.exe). Detected: $($PSVersionTable.PSVersion)"
 }
 
-$ToolVersion='2.3.4'
+$ToolVersion='2.3.5'
 $moduleDir=Join-Path $PSScriptRoot 'Modules'
 foreach($m in @('Common','SecurityProducts','AppControl','Provenance','State','CollectorClient','Wazuh','Reporting','Timeline','Exploitability','ExploitIntel','Sigma','Investigation','LabValidation')){
     Import-Module (Join-Path $moduleDir "$m.psm1") -Force -DisableNameChecking
@@ -147,12 +147,24 @@ try{
     $exploitInventoryLeads=@()
     if([bool]$config.Scan.EnableExploitIntel){
         $dbPath=Resolve-DRSExploitDbPath -Path ([string]$config.Scan.ExploitDbPath) -AgentRoot $PSScriptRoot
-        Write-DRSLog -LogPath $logPath -Message 'Collecting exploit intelligence' -Data @{database=$dbPath;online=[bool]$config.Scan.EnableExploitIntelOnline}
-        $exploitIntel=@(Add-DRSExploitIntel -Findings $enrichedFindings -DatabasePath $dbPath -CacheRoot $cacheRoot `
-            -EnableOnline ([bool]$config.Scan.EnableExploitIntelOnline) -NoNetwork:$NoNetwork)
-        $exploitInventoryLeads=@(Get-DRSExploitIntelInventoryLeads -Inventory $inventory -DatabasePath $dbPath)
+        $findingCount=@($enrichedFindings).Count
+        $inventoryCount=@($inventory).Count
+        Write-DRSLog -LogPath $logPath -Message 'Collecting exploit intelligence' -Data @{database=$dbPath;online=[bool]$config.Scan.EnableExploitIntelOnline;findings=$findingCount;inventory=$inventoryCount}
+
+        # A clean host may legitimately have zero prioritized findings. In that case
+        # skip finding enrichment, but still correlate the full driver inventory with
+        # the research database so research leads are not lost.
+        if($findingCount -gt 0){
+            $exploitIntel=@(Add-DRSExploitIntel -Findings @($enrichedFindings) -DatabasePath $dbPath -CacheRoot $cacheRoot `
+                -EnableOnline ([bool]$config.Scan.EnableExploitIntelOnline) -NoNetwork:$NoNetwork)
+        } else {
+            $exploitIntel=@()
+            Write-DRSLog -LogPath $logPath -Message 'Exploit intelligence finding enrichment skipped: no prioritized findings'
+        }
+
+        $exploitInventoryLeads=@(Get-DRSExploitIntelInventoryLeads -Inventory @($inventory) -DatabasePath $dbPath)
         $exploitInventoryLeads|Export-Csv (Join-Path $OutputDirectory 'exploit-intel-inventory-leads.csv') -NoTypeInformation -Encoding UTF8
-        $exploitInventoryLeads|ConvertTo-Json -Depth 20|Set-Content (Join-Path $OutputDirectory 'exploit-intel-inventory-leads.json') -Encoding UTF8
+        ConvertTo-Json -InputObject @($exploitInventoryLeads) -Depth 20|Set-Content (Join-Path $OutputDirectory 'exploit-intel-inventory-leads.json') -Encoding UTF8
 
         $intelByPath=@{}
         foreach($ei in $exploitIntel){$intelByPath[([string]$ei.Path).ToLowerInvariant()]=$ei}
@@ -265,7 +277,7 @@ try{
 
     $enrichedFindings|Export-Csv (Join-Path $OutputDirectory 'prioritized-findings-v2.csv') -NoTypeInformation -Encoding UTF8
     $exploitability|Export-Csv (Join-Path $OutputDirectory 'exploitability-assessment.csv') -NoTypeInformation -Encoding UTF8
-    $investigations|ConvertTo-Json -Depth 30|Set-Content (Join-Path $OutputDirectory 'investigations.json') -Encoding UTF8
+    ConvertTo-Json -InputObject @($investigations) -Depth 30|Set-Content (Join-Path $OutputDirectory 'investigations.json') -Encoding UTF8
     $security.Products|Export-Csv (Join-Path $OutputDirectory 'security-products.csv') -NoTypeInformation -Encoding UTF8
     @($appControl.Policies)|Export-Csv (Join-Path $OutputDirectory 'app-control-policies.csv') -NoTypeInformation -Encoding UTF8
     $history.Changes|Export-Csv (Join-Path $OutputDirectory 'driver-changes.csv') -NoTypeInformation -Encoding UTF8
@@ -366,7 +378,7 @@ try{
 
     Write-DRSLog -LogPath $logPath -Message 'Scan completed' -Data @{files=$inventory.Count;known=$known;critical=$critical;high=$high;medium=$medium}
     Write-Host ""
-    Write-Host "=== DriverRiskScout 2.3.4 Summary ===" -ForegroundColor Cyan
+    Write-Host "=== DriverRiskScout 2.3.5 Summary ===" -ForegroundColor Cyan
     Write-Host "Host:              $($report.host.computer_name)"
     Write-Host "Files:             $($report.statistics.files)"
     Write-Host "Known:             $known"
