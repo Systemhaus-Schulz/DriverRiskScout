@@ -1,7 +1,7 @@
 ﻿Set-StrictMode -Version 2.0
 
 function Add-DRSExplainableRisk {
-    param([array]$Findings,$Protection,$AppControl,[array]$CodeIntegrityEvents,[hashtable]$ProvenanceByPath)
+    param([AllowNull()][AllowEmptyCollection()][array]$Findings=@(),$Protection,$AppControl,[AllowNull()][AllowEmptyCollection()][array]$CodeIntegrityEvents=@(),[hashtable]$ProvenanceByPath=@{})
 
     foreach($f in $Findings){
         $ti=0;$ex=0;$active=0;$why=New-Object System.Collections.Generic.List[string]

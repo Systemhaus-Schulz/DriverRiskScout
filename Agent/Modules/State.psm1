@@ -14,7 +14,7 @@ function Write-DRSJsonFile {
 }
 
 function Update-DRSFileHistory {
-    param([array]$Inventory,[string]$HistoryPath,[bool]$SuppressInitialChangeEvents=$true)
+    param([AllowNull()][AllowEmptyCollection()][array]$Inventory=@(),[string]$HistoryPath,[bool]$SuppressInitialChangeEvents=$true)
     $now=(Get-Date).ToString('o')
     $hadState=Test-Path $HistoryPath -PathType Leaf
     $old=Read-DRSJsonFile $HistoryPath @{}
@@ -77,7 +77,7 @@ function Compare-DRSProtectionState {
 
 
 function Compare-DRSSecurityProductState {
-    param([array]$Products,[string]$StatePath,[bool]$SuppressInitialChangeEvents=$true)
+    param([AllowNull()][AllowEmptyCollection()][array]$Products=@(),[string]$StatePath,[bool]$SuppressInitialChangeEvents=$true)
     $now=(Get-Date).ToString('o')
     $hadState=Test-Path $StatePath -PathType Leaf
     $old=Read-DRSJsonFile $StatePath @{}

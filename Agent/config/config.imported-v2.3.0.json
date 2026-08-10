@@ -1,5 +1,5 @@
 {
-  "Version": 1,
+  "Version": 3.1,
   "Mode": "Local",
   "Scan": {
     "IncludeStopped": true,
@@ -15,7 +15,10 @@
     "EnableExploitIntel": true,
     "EnableExploitIntelOnline": true,
     "ExploitDbPath": "profiles\\exploit-db.json",
-    "GenerateSigmaRules": true
+    "GenerateSigmaRules": true,
+    "EnableCveApplicability": true,
+    "EnableCveApplicabilityOnline": true,
+    "CveApplicabilityDbPath": "profiles\\cve-applicability.json"
   },
   "Output": {
     "Root": "./reports",
@@ -62,5 +65,29 @@
     "GenerateDetailPages": true,
     "IncludeGitHubSearchLinks": true,
     "IncludeSafeValidationCommands": true
+  },
+  "Intelligence": {
+    "Enabled": true,
+    "UpdateOnScan": true,
+    "TtlHours": 24,
+    "TimeoutSeconds": 30,
+    "LolDriversUrl": "https://www.loldrivers.io/api/drivers.json",
+    "CisaKevUrl": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+    "MicrosoftBlocklistUrl": "https://aka.ms/VulnerableDriverBlockList",
+    "EnableKev": true,
+    "EnableMicrosoftCoverage": true,
+    "EnablePolicySimulation": true,
+    "EnableDriverLineage": true,
+    "EnableSignerIntelligence": true,
+    "EnableRemediationPlanner": true,
+    "EnableEvidenceGraph": true
+  },
+  "PackageIntelligence": {
+    "Enabled": true,
+    "EnableCatalogMembershipVerification": true,
+    "MaxCatalogFilesToVerify": 50,
+    "MaxPackageFilesToHash": 500,
+    "EnableDismMetadata": true,
+    "GoldenBaselinePath": ""
   }
 }

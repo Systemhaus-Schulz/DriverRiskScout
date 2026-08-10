@@ -101,12 +101,12 @@ function Get-DRSLabValidationAssessment {
 
 function New-DRSLabValidationRecords {
     param(
-        [array]$Findings,
+        [AllowNull()][AllowEmptyCollection()][array]$Findings=@(),
         $Protection,
         $AppControl,
-        [array]$CodeIntegrityEvents,
-        [array]$DriverInstallEvents,
-        [array]$SysmonDriverEvents
+        [AllowNull()][AllowEmptyCollection()][array]$CodeIntegrityEvents=@(),
+        [AllowNull()][AllowEmptyCollection()][array]$DriverInstallEvents=@(),
+        [AllowNull()][AllowEmptyCollection()][array]$SysmonDriverEvents=@()
     )
     foreach($f in @($Findings)){
         Get-DRSLabValidationAssessment -Finding $f -Protection $Protection -AppControl $AppControl `

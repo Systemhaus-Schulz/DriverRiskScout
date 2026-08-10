@@ -18,7 +18,7 @@ function Get-DRSDriverProvenanceIndex {
 }
 
 function Add-DRSProvenance {
-    param([array]$Inventory,[hashtable]$Index)
+    param([AllowNull()][AllowEmptyCollection()][array]$Inventory=@(),[hashtable]$Index=@{})
     foreach($i in $Inventory){
         $name=[string]$i.FileName
         $matches=@()

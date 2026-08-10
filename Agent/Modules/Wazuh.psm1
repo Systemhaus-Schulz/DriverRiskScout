@@ -34,6 +34,69 @@ function New-DRSWazuhEvents {
             }})|Out-Null
         }
     }
+    foreach($lead in @($ReportV2.exploit_intel.inventory_leads)){
+        if([string]$lead.ApplicabilityStatus -in @('Confirmed','Affected','StaleMapping')){
+            $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+                type='cve_applicability';computer=$ReportV2.host.computer_name;version=$ReportV2.tool.version;scan_id=$ReportV2.scan_id;
+                driver=$lead.FileName;path=$lead.Path;sha256=$lead.SHA256;cve=$lead.CVE;
+                applicability_status=$lead.ApplicabilityStatus;applicability_confidence=$lead.ApplicabilityConfidence;
+                applicability_reason=$lead.ApplicabilityReason;current_build=$lead.CurrentBuild;affected_range=$lead.AffectedRange;
+                cisa_kev=$lead.CisaKev;timestamp=$ReportV2.created_at
+            }})|Out-Null
+        }
+    }
+    foreach($f in @($ReportV2.findings|Where-Object CisaKevLive)){
+        $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+            type='cisa_kev_finding';computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;
+            driver=$f.FileName;path=$f.Path;sha256=$f.SHA256;cves=(@($f.CisaKevCves) -join ',');
+            running=$f.Running;priority=$f.Priority;timestamp=$ReportV2.created_at
+        }})|Out-Null
+    }
+    foreach($p in @($ReportV2.policy_simulation.rows|Where-Object PolicyGap)){
+        $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+            type='microsoft_blocklist_coverage_gap';computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;
+            driver=$p.FileName;path=$p.Path;sha256=$p.SHA256;running=$p.Running;
+            latest_recommended_block=$p.LatestRecommendedBlock;current_core_exact=$p.CurrentCoreBlocklistExact;
+            timestamp=$ReportV2.created_at
+        }})|Out-Null
+    }
+    foreach($l in @($ReportV2.driver_lineage.rows|Where-Object OlderVulnerableCopies -gt 0)){
+        $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+            type='driver_lineage_vulnerable_history';computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;
+            driver=$l.Identity;company=$l.Company;versions=$l.Versions;older_vulnerable=$l.OlderVulnerableCopies;
+            status=$l.Status;timestamp=$ReportV2.created_at
+        }})|Out-Null
+    }
+    foreach($s in @($ReportV2.signer_intelligence.rows|Where-Object {$_.LocalSignerRisk -in @('High','Elevated')})){
+        $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+            type='signer_local_risk';computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;
+            signer=$s.Signer;thumbprint=$s.Thumbprint;drivers=$s.Drivers;known_vulnerable=$s.LolDriversKnown;
+            latest_ms_blocked=$s.LatestMicrosoftBlocked;risk=$s.LocalSignerRisk;score=$s.LocalSignerRiskScore;
+            timestamp=$ReportV2.created_at
+        }})|Out-Null
+    }
+    foreach($p in @($ReportV2.package_intelligence.packages|Where-Object {$_.TrustStatus -in @('CatalogMissing','CatalogSignatureIssue','CatalogMembershipFailure')})){
+        $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+            type='driver_package_trust_issue';computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;
+            package=$p.PublishedName;original_inf=$p.OriginalName;provider=$p.ProviderName;version=$p.DriverVersion;
+            trust_status=$p.TrustStatus;devices=$p.DevicesCount;hardware_exposure=$p.HardwareExposureScore;
+            fingerprint=$p.PackageFingerprint;timestamp=$ReportV2.created_at
+        }})|Out-Null
+    }
+    foreach($d in @($ReportV2.package_intelligence.device_problems)){
+        $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+            type='pnp_device_problem';computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;
+            device=$d.DeviceName;device_id=$d.DeviceID;inf=$d.InfName;status=$d.Status;
+            problem_code=$d.ConfigManagerErrorCode;timestamp=$ReportV2.created_at
+        }})|Out-Null
+    }
+    foreach($b in @($ReportV2.package_intelligence.baseline_changes)){
+        $events.Add([ordered]@{driver_risk_scout=[ordered]@{
+            type='driver_package_baseline_drift';computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;
+            drift_type=$b.Type;package=$b.PublishedName;old_version=$b.OldVersion;new_version=$b.NewVersion;
+            severity=$b.Severity;reason=$b.Reason;timestamp=$ReportV2.created_at
+        }})|Out-Null
+    }
     foreach($c in @($ReportV2.changes.driver_changes)){
         $events.Add([ordered]@{driver_risk_scout=[ordered]@{
             type=[string]$c.Type;computer=$ReportV2.host.computer_name;scan_id=$ReportV2.scan_id;path=$c.Path;old=$c.Old;new=$c.New;timestamp=$c.Timestamp
@@ -55,7 +118,7 @@ function New-DRSWazuhEvents {
 }
 
 function Write-DRSWazuhNdjson {
-    param([array]$Events,[string]$Path)
+    param([AllowNull()][AllowEmptyCollection()][array]$Events=@(),[string]$Path)
     $parent=Split-Path $Path -Parent
     if($parent -and -not (Test-Path $parent)){New-Item -ItemType Directory $parent -Force|Out-Null}
     $lines=@($Events|ForEach-Object{$_|ConvertTo-Json -Compress -Depth 20})

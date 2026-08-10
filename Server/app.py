@@ -22,7 +22,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, ConfigDict
 
-APP_VERSION = "2.3.5"
+APP_VERSION = "3.1.0"
 DATA_DIR = Path(os.getenv("DRS_DATA_DIR", "/data"))
 DB_PATH = Path(os.getenv("DRS_DB_PATH", str(DATA_DIR / "drs.sqlite3")))
 WAZUH_PATH = Path(os.getenv("DRS_WAZUH_PATH", str(DATA_DIR / "wazuh" / "driver-risk-scout.ndjson")))
@@ -500,6 +500,120 @@ def get_online_enrichment(finding: dict[str, Any], refresh: bool = False) -> dic
     return data
 
 
+def latest_report_for_host(c: sqlite3.Connection, host_id: str) -> dict[str, Any]:
+    row = c.execute(
+        """SELECT s.payload_gzip FROM snapshots s
+           JOIN hosts h ON h.latest_snapshot_id=s.id
+           WHERE h.host_id=?""",
+        (host_id,),
+    ).fetchone()
+    if not row:
+        return {}
+    try:
+        payload=json.loads(gzip.decompress(row["payload_gzip"]).decode("utf-8"))
+        return payload.get("report") or {}
+    except Exception:
+        return {}
+
+
+def latest_reports(c: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    rows=c.execute("SELECT host_id FROM hosts WHERE latest_snapshot_id IS NOT NULL").fetchall()
+    return {str(r["host_id"]): latest_report_for_host(c,str(r["host_id"])) for r in rows}
+
+
+def remediation_tracking_rows(c: sqlite3.Connection) -> list[dict[str, Any]]:
+    latest_ids={str(r["host_id"]): int(r["latest_snapshot_id"]) for r in c.execute("SELECT host_id,latest_snapshot_id FROM hosts WHERE latest_snapshot_id IS NOT NULL")}
+    all_rows=c.execute(
+        """SELECT f.host_id,h.computer_name,f.sha256,f.driver,
+                  MIN(f.received_at) first_seen,MAX(f.received_at) last_seen,
+                  MAX(CASE WHEN f.snapshot_id=h.latest_snapshot_id THEN 1 ELSE 0 END) AS is_open,
+                  MAX(f.score) max_score,MAX(f.priority) priority
+           FROM findings f JOIN hosts h ON h.host_id=f.host_id
+           GROUP BY f.host_id,f.sha256,f.driver
+           ORDER BY is_open DESC,max_score DESC,last_seen DESC"""
+    ).fetchall()
+    return [dict(r) for r in all_rows]
+
+
+def fleet_package_drift_rows(c: sqlite3.Connection) -> list[dict[str, Any]]:
+    hosts={str(r["host_id"]): dict(r) for r in c.execute("SELECT host_id,computer_name,site FROM hosts WHERE latest_snapshot_id IS NOT NULL").fetchall()}
+    reports=latest_reports(c)
+    groups: dict[str, dict[str, Any]]={}
+    for host_id, report in reports.items():
+        pkg=((report.get("package_intelligence") or {}).get("packages") or [])
+        host=hosts.get(host_id,{})
+        for p in pkg:
+            identity=str(p.get("PackageIdentity") or "").strip().lower()
+            if not identity:
+                identity="|".join([
+                    str(p.get("OriginalName") or "").lower(),
+                    str(p.get("ProviderName") or "").lower(),
+                    str(p.get("ClassName") or "").lower(),
+                ])
+            if not identity:
+                continue
+            g=groups.setdefault(identity,{
+                "PackageIdentity":identity,
+                "OriginalName":str(p.get("OriginalName") or ""),
+                "ProviderName":str(p.get("ProviderName") or ""),
+                "ClassName":str(p.get("ClassName") or ""),
+                "Hosts":set(),"Versions":set(),"Fingerprints":set(),
+                "VersionFingerprints":{},"PublishedNames":set(),
+                "TrustIssues":0,"UnusedHosts":0,"HighExposureHosts":0,
+                "Observations":[],
+            })
+            version=str(p.get("DriverVersion") or "")
+            fingerprint=str(p.get("PackageFingerprint") or "")
+            g["Hosts"].add(str(host.get("computer_name") or host_id))
+            if version:
+                g["Versions"].add(version)
+            if fingerprint:
+                g["Fingerprints"].add(fingerprint)
+                g["VersionFingerprints"].setdefault(version,set()).add(fingerprint)
+            if p.get("PublishedName"):
+                g["PublishedNames"].add(str(p.get("PublishedName")))
+            if str(p.get("TrustStatus") or "") in {"CatalogMissing","CatalogSignatureIssue","CatalogMembershipFailure"}:
+                g["TrustIssues"]+=1
+            if bool(p.get("Unused")):
+                g["UnusedHosts"]+=1
+            if int(p.get("HardwareExposureScore") or 0) >= 60:
+                g["HighExposureHosts"]+=1
+            g["Observations"].append({
+                "host_id":host_id,"computer_name":str(host.get("computer_name") or host_id),
+                "site":str(host.get("site") or ""),"published_name":str(p.get("PublishedName") or ""),
+                "version":version,"fingerprint":fingerprint,"fingerprint_completeness":str(p.get("FingerprintCompleteness") or ""),
+                "trust_status":str(p.get("TrustStatus") or ""),"devices":int(p.get("DevicesCount") or 0),
+                "hardware_exposure":int(p.get("HardwareExposureScore") or 0),
+            })
+    rows=[]
+    for g in groups.values():
+        raw_same_version_drift=any(len(v)>1 for v in g["VersionFingerprints"].values())
+        same_version_drift=False
+        for version in g["Versions"]:
+            obs=[o for o in g["Observations"] if o["version"]==version and o["fingerprint"]]
+            fps={o["fingerprint"] for o in obs}
+            completeness={o["fingerprint_completeness"] for o in obs if o["fingerprint_completeness"]}
+            if len(fps)>1 and len(completeness)==1 and "MetadataOnly" not in completeness:
+                same_version_drift=True
+                break
+        drift=len(g["Fingerprints"])>1
+        rows.append({
+            "PackageIdentity":g["PackageIdentity"],"OriginalName":g["OriginalName"],
+            "ProviderName":g["ProviderName"],"ClassName":g["ClassName"],
+            "Hosts":sorted(g["Hosts"]),"HostCount":len(g["Hosts"]),
+            "Versions":sorted(g["Versions"]),"VersionCount":len(g["Versions"]),
+            "Fingerprints":sorted(g["Fingerprints"]),"FingerprintCount":len(g["Fingerprints"]),
+            "PublishedNames":sorted(g["PublishedNames"]),
+            "Drift":drift,
+            "SameVersionDifferentFingerprint":same_version_drift,
+            "RawSameVersionFingerprintDifference":raw_same_version_drift,
+            "DriftConfidence":"High" if same_version_drift else ("Medium" if drift else "None"),
+            "TrustIssues":g["TrustIssues"],"UnusedHosts":g["UnusedHosts"],
+            "HighExposureHosts":g["HighExposureHosts"],"Observations":g["Observations"],
+        })
+    return sorted(rows,key=lambda x:(not x["SameVersionDifferentFingerprint"],not x["Drift"],-x["TrustIssues"],-x["HostCount"],x["OriginalName"].lower()))
+
+
 def cleanup_retention(c: sqlite3.Connection) -> None:
     cutoff = (datetime.now(timezone.utc) - timedelta(days=max(1, RETENTION_DAYS))).isoformat()
     c.execute("DELETE FROM snapshots WHERE received_at < ?", (cutoff,))
@@ -636,6 +750,65 @@ def api_snapshot(snapshot_id: int, _: str = Depends(require_admin)) -> Response:
         raw = gzip.decompress(row["payload_gzip"])
         return Response(raw, media_type="application/json")
 
+
+
+@app.get("/api/v1/fleet/summary")
+def api_fleet_summary(_: str = Depends(require_admin)) -> dict[str, Any]:
+    with db() as c:
+        hosts=[dict(r) for r in c.execute("SELECT * FROM hosts ORDER BY computer_name").fetchall()]
+        reports=latest_reports(c)
+        top=c.execute(
+            """SELECT di.sha256,di.file_name,di.company,COUNT(DISTINCT di.host_id) hosts,
+                      COUNT(DISTINCT CASE WHEN di.running=1 THEN di.host_id END) running_hosts
+               FROM driver_inventory di JOIN hosts h ON h.host_id=di.host_id
+               WHERE di.snapshot_id=h.latest_snapshot_id AND di.sha256<>''
+               GROUP BY di.sha256,di.file_name,di.company
+               ORDER BY hosts DESC,running_hosts DESC LIMIT 250"""
+        ).fetchall()
+        comparison=[]
+        for h in hosts:
+            rep=reports.get(h["host_id"],{})
+            stats=rep.get("statistics") or {}
+            protection=rep.get("protection") or {}
+            comparison.append({
+                "host_id":h["host_id"],"computer_name":h["computer_name"],"site":h["site"],
+                "os":f"{h['os_caption']} {h['build_number']}",
+                "critical":h["critical"],"high":h["high"],"medium":h["medium"],"known":h["known"],
+                "kev_findings":int(stats.get("cisa_kev_findings",0) or 0),
+                "policy_gaps":int(stats.get("ms_blocklist_coverage_gaps",0) or 0),
+                "lineage_alerts":int(stats.get("lineage_vulnerable_history",0) or 0),
+                "signer_alerts":int(stats.get("signer_elevated",0) or 0),
+                "driver_packages":int(stats.get("driver_packages",0) or 0),
+                "unused_packages":int(stats.get("unused_driver_packages",0) or 0),
+                "package_trust_issues":int(stats.get("package_trust_issues",0) or 0),
+                "device_problems":int(stats.get("device_problems",0) or 0),
+                "package_baseline_changes":int(stats.get("package_baseline_changes",0) or 0),
+                "high_hardware_exposure":int(stats.get("hardware_exposure_high",0) or 0),
+                "remediation_actions":int(stats.get("remediation_actions",0) or 0),
+                "hvci":bool(protection.get("HVCIRegistryEnabled")),
+                "blocklist":bool(protection.get("VulnerableDriverBlocklistEnabled")),
+                "last_seen":h["last_seen"],
+            })
+        return {"hosts":comparison,"top_drivers":[dict(r) for r in top],"host_count":len(comparison)}
+
+
+@app.get("/api/v1/fleet/package-drift")
+def api_fleet_package_drift(_: str = Depends(require_admin)) -> dict[str, Any]:
+    with db() as c:
+        rows=fleet_package_drift_rows(c)
+    return {
+        "packages":rows,
+        "package_count":len(rows),
+        "drift_count":sum(1 for x in rows if x["Drift"]),
+        "same_version_different_fingerprint":sum(1 for x in rows if x["SameVersionDifferentFingerprint"]),
+        "trust_issue_groups":sum(1 for x in rows if x["TrustIssues"]>0),
+    }
+
+
+@app.get("/api/v1/remediation")
+def api_remediation(_: str = Depends(require_admin)) -> list[dict[str, Any]]:
+    with db() as c:
+        return remediation_tracking_rows(c)
 
 
 @app.get("/api/v1/drivers")
@@ -846,6 +1019,30 @@ def html_nvd(online: dict[str, Any]) -> str:
     return f"<table><tr><th>CVE</th><th>CVSS</th><th>CISA KEV</th><th>CWE</th><th>Description</th><th>KEV details</th></tr>{rows}</table>"
 
 
+def html_evidence_graph(finding: dict[str, Any]) -> str:
+    rows=[]
+    def add(kind: str, label: str, evidence: Any):
+        if label or evidence:
+            rows.append(f"<tr><td>{esc(kind)}</td><td>{esc(label)}</td><td class='small'>{esc(evidence)}</td></tr>")
+    add("Driver", finding.get("FileName",""), finding.get("Path",""))
+    add("SHA256", "Exact file hash", finding.get("SHA256",""))
+    for cve in finding.get("CVEList") or []:
+        add("CVE", str(cve), "Associated vulnerability intelligence")
+    if finding.get("LOLDriversEntryId"):
+        add("LOLDrivers", "Exact public intelligence", finding.get("LOLDriversEntryId"))
+    if finding.get("MicrosoftBlocklistExact"):
+        add("Microsoft", "Blocklist exact match", "Exact SHA256")
+    if finding.get("CisaKevLive"):
+        add("CISA KEV", ", ".join(finding.get("CisaKevCves") or []), "Known exploited vulnerability catalog")
+    add("Signer", finding.get("Signer",""), f"Local signer risk: {finding.get('LocalSignerRisk','')}")
+    add("Service", finding.get("DriverServices",""), "Driver service registration")
+    if finding.get("TimelineEventCount"):
+        add("Telemetry", f"{finding.get('TimelineEventCount')} correlated events", f"loads={finding.get('TimelineLoadCount',0)} first={finding.get('FirstObservedLoad','')} last={finding.get('LastObservedLoad','')}")
+    if not rows:
+        return "<p class='muted'>No evidence graph nodes were available.</p>"
+    return "<table><tr><th>Node</th><th>Label</th><th>Evidence</th></tr>"+"".join(rows)+"</table>"
+
+
 @app.get("/finding/{finding_id}", response_class=HTMLResponse)
 def finding_page(
     finding_id: int,
@@ -942,6 +1139,9 @@ def finding_page(
     <p><b>Exploitability rationale:</b> {esc(finding.get('ExploitabilityWhy'))}</p>
     <p><b>Recommended remediation:</b> {esc(finding.get('RecommendedAction'))}</p>
 
+    <h2>Evidence graph</h2>
+    {html_evidence_graph(finding)}
+
     <h2>Safe validation commands</h2>
     <p class="muted">These commands only inspect file/service state. No sc.exe create/start, no DeviceIoControl and no PoC execution are generated.</p>
     {command_html}
@@ -1020,7 +1220,78 @@ def dashboard(_: str = Depends(require_admin)) -> str:
     <div class="card"><b>{counts['known'] or 0}</b><span>Known</span></div>
     <div class="card high"><b>{high_exploit_hosts}</b><span>Hosts Exploitability ≥70</span></div>
     <div class="card high"><b>{high_privesc_hosts}</b><span>Hosts PrivEsc ≥70</span></div></div>
-    <p><a href="/drivers">Fleet Driver Search</a></p><h2>Endpoints</h2><table><tr><th>Host</th><th>Site</th><th>OS</th><th>Last seen</th><th>Critical</th><th>High</th><th>Medium</th><th>Known</th><th>Max Exploitability</th><th>Max PrivEsc</th><th>Max Research</th><th>PoC refs</th><th>Active AV/EDR</th></tr>{rows}</table>
+    <p><a href="/drivers">Fleet Driver Search</a> &nbsp; | &nbsp; <a href="/fleet">Fleet Comparison</a> &nbsp; | &nbsp; <a href="/packages">Package Drift</a> &nbsp; | &nbsp; <a href="/remediation">Remediation Tracking</a></p><h2>Endpoints</h2><table><tr><th>Host</th><th>Site</th><th>OS</th><th>Last seen</th><th>Critical</th><th>High</th><th>Medium</th><th>Known</th><th>Max Exploitability</th><th>Max PrivEsc</th><th>Max Research</th><th>PoC refs</th><th>Active AV/EDR</th></tr>{rows}</table>
+    </body></html>"""
+
+
+@app.get("/fleet", response_class=HTMLResponse)
+def fleet_page(_: str = Depends(require_admin)) -> str:
+    with db() as c:
+        hosts=[dict(r) for r in c.execute("SELECT * FROM hosts ORDER BY computer_name").fetchall()]
+        reports=latest_reports(c)
+        top=c.execute(
+            """SELECT di.sha256,di.file_name,di.company,COUNT(DISTINCT di.host_id) hosts,COUNT(DISTINCT CASE WHEN di.running=1 THEN di.host_id END) running_hosts
+               FROM driver_inventory di JOIN hosts h ON h.host_id=di.host_id
+               WHERE di.snapshot_id=h.latest_snapshot_id AND di.sha256<>''
+               GROUP BY di.sha256,di.file_name,di.company ORDER BY hosts DESC,running_hosts DESC LIMIT 100"""
+        ).fetchall()
+    rows=""
+    for h in hosts:
+        rep=reports.get(h["host_id"],{})
+        st=rep.get("statistics") or {}
+        prot=rep.get("protection") or {}
+        rows += f"""<tr><td><a href='/host/{esc(h["host_id"])}'>{esc(h["computer_name"])}</a></td><td>{esc(h["site"])}</td>
+        <td>{esc(h["os_caption"])} {esc(h["build_number"])}</td><td>{h["critical"]}</td><td>{h["high"]}</td><td>{h["known"]}</td>
+        <td>{esc(st.get("cisa_kev_findings",0))}</td><td>{esc(st.get("ms_blocklist_coverage_gaps",0))}</td>
+        <td>{esc(st.get("lineage_vulnerable_history",0))}</td><td>{esc(st.get("signer_elevated",0))}</td>
+        <td>{esc(st.get("driver_packages",0))}</td><td>{esc(st.get("package_trust_issues",0))}</td><td>{esc(st.get("device_problems",0))}</td><td>{esc(st.get("package_baseline_changes",0))}</td>
+        <td>{esc(st.get("remediation_actions",0))}</td><td>{bool(prot.get("HVCIRegistryEnabled"))}</td><td>{bool(prot.get("VulnerableDriverBlocklistEnabled"))}</td><td>{esc(h["last_seen"])}</td></tr>"""
+    drows=""
+    for d in top:
+        drows += f"<tr><td>{esc(d['file_name'])}</td><td>{esc(d['company'])}</td><td class='small'>{esc(d['sha256'])}</td><td>{d['hosts']}</td><td>{d['running_hosts']}</td></tr>"
+    return f"""<!doctype html><html><head><meta charset='utf-8'><title>DriverRiskScout Fleet</title>{CSS}</head><body>
+    <p><a href='/'>← Overview</a> &nbsp; | &nbsp; <a href='/packages'>Package Drift</a></p><h1>Fleet Comparison</h1>
+    <p class='muted'>Latest snapshot per host. KEV, policy-gap, lineage and signer columns are produced by DriverRiskScout 3.x agents.</p>
+    <table><tr><th>Host</th><th>Site</th><th>OS</th><th>Critical</th><th>High</th><th>Known</th><th>KEV</th><th>MS gaps</th><th>Lineage</th><th>Signer</th><th>Packages</th><th>Pkg trust</th><th>Device problems</th><th>Pkg drift</th><th>Actions</th><th>HVCI</th><th>Blocklist</th><th>Last seen</th></tr>{rows}</table>
+    <h2>Driver prevalence</h2><table><tr><th>Driver</th><th>Company</th><th>SHA256</th><th>Hosts</th><th>Running hosts</th></tr>{drows}</table>
+    </body></html>"""
+
+
+@app.get("/packages", response_class=HTMLResponse)
+def package_drift_page(_: str = Depends(require_admin)) -> str:
+    with db() as c:
+        rows=fleet_package_drift_rows(c)
+    body=""
+    for x in rows[:1000]:
+        state="SAME VERSION / DIFFERENT FINGERPRINT" if x["SameVersionDifferentFingerprint"] else ("FINGERPRINT DRIFT (MIXED EVIDENCE)" if x["Drift"] else "CONSISTENT")
+        cls="crit" if x["SameVersionDifferentFingerprint"] else ("high" if x["Drift"] or x["TrustIssues"] else "")
+        obs=" | ".join(
+            f"{o['computer_name']}: {o['version']} {o['fingerprint'][:16]}… completeness={o['fingerprint_completeness']} trust={o['trust_status']} devices={o['devices']}"
+            for o in x["Observations"][:20]
+        )
+        body += f"""<tr class='{cls}'><td><b>{esc(state)}</b></td><td>{esc(x['OriginalName'])}</td><td>{esc(x['ProviderName'])}</td>
+        <td>{esc(', '.join(x['Versions']))}</td><td>{x['HostCount']}</td><td>{x['FingerprintCount']}</td><td>{x['TrustIssues']}</td>
+        <td>{x['UnusedHosts']}</td><td>{x['HighExposureHosts']}</td><td class='small'>{esc(obs)}</td></tr>"""
+    return f"""<!doctype html><html><head><meta charset='utf-8'><title>DriverRiskScout Package Drift</title>{CSS}</head><body>
+    <p><a href='/'>← Overview</a> &nbsp; | &nbsp; <a href='/fleet'>Fleet Comparison</a></p>
+    <h1>Fleet Package Drift</h1>
+    <p class='muted'>Latest snapshot per host. Same-version/different-fingerprint is treated as the strongest package-drift anomaly; normal version diversity is shown separately.</p>
+    <table><tr><th>Status</th><th>Original INF</th><th>Provider</th><th>Versions</th><th>Hosts</th><th>Fingerprints</th><th>Trust issues</th><th>Unused hosts</th><th>High HW exposure</th><th>Observations</th></tr>{body}</table>
+    </body></html>"""
+
+
+@app.get("/remediation", response_class=HTMLResponse)
+def remediation_page(_: str = Depends(require_admin)) -> str:
+    with db() as c:
+        rows=remediation_tracking_rows(c)
+    body=""
+    for x in rows[:1000]:
+        state="Open" if x["is_open"] else "Resolved"
+        body += f"<tr><td>{esc(state)}</td><td>{esc(x['computer_name'])}</td><td>{esc(x['driver'])}</td><td class='small'>{esc(x['sha256'])}</td><td>{esc(x['priority'])}</td><td>{x['max_score']}</td><td>{esc(x['first_seen'])}</td><td>{esc(x['last_seen'])}</td></tr>"
+    return f"""<!doctype html><html><head><meta charset='utf-8'><title>DriverRiskScout Remediation</title>{CSS}</head><body>
+    <p><a href='/'>← Overview</a></p><h1>Remediation Tracking</h1>
+    <p class='muted'>A finding is Open when the same host/driver hash is still present in that host's latest snapshot; otherwise it is shown as Resolved.</p>
+    <table><tr><th>Status</th><th>Host</th><th>Driver</th><th>SHA256</th><th>Priority</th><th>Max score</th><th>First seen</th><th>Last seen</th></tr>{body}</table>
     </body></html>"""
 
 
@@ -1049,8 +1320,11 @@ def host_page(host_id: str, _: str = Depends(require_admin)) -> str:
     for lead in research_leads[:200]:
         leadrows += (
             f"<tr><td>{esc(lead.get('FileName',''))}</td><td>{esc(lead.get('FileVersion',''))}</td>"
-            f"<td>{esc(lead.get('CVE',''))}</td><td>{esc(lead.get('Type',''))}</td><td>{esc(lead.get('CVSS',''))}</td>"
-            f"<td class='small'>{esc(lead.get('Applicability',''))}</td></tr>"
+            f"<td>{esc(lead.get('CVE',''))}</td><td><b>{esc(lead.get('ApplicabilityStatus','ResearchLead'))}</b></td>"
+            f"<td>{esc(lead.get('ApplicabilityConfidence',''))}</td><td>{esc(lead.get('CurrentOS',''))}</td>"
+            f"<td>{esc(lead.get('CurrentBuild',''))}</td><td class='small'>{esc(lead.get('AffectedRange',''))}</td>"
+            f"<td>{esc(lead.get('CVSS',''))}</td><td>{esc(lead.get('CisaKev',False))}</td>"
+            f"<td class='small'>{esc(lead.get('ApplicabilityReason',lead.get('Applicability','')))}</td></tr>"
         )
     crows=""
     for x in ch:
@@ -1061,9 +1335,10 @@ def host_page(host_id: str, _: str = Depends(require_admin)) -> str:
     <h2>Latest protection</h2><pre>{esc(json.dumps(json.loads(h['protection_json'] or '{}'),indent=2,ensure_ascii=False))}</pre>
     <h2>Latest security products</h2><pre>{esc(json.dumps(json.loads(h['security_products_json'] or '[]'),indent=2,ensure_ascii=False))}</pre>
     <h2>Findings history</h2><table><tr><th>Received</th><th>Priority</th><th>Driver</th><th>Class</th><th>Remediation</th><th>Running</th><th>Exploitability</th><th>Potential if loaded</th><th>PrivEsc</th><th>Research</th><th>Max CVSS</th><th>PoC ref</th><th>Reachability</th><th>Privilege assessment</th><th>Policy</th></tr>{frows}</table>
-    <h2>Inventory research leads</h2>
-    <p class="muted">Research-only filename/CVE mappings from the supplied database; affected installed version/build is not proven by these rows.</p>
-    <table><tr><th>Driver</th><th>Version</th><th>CVE</th><th>Type</th><th>CVSS</th><th>Applicability</th></tr>{leadrows}</table>
+    <h2>CVE applicability</h2>
+    <p class="muted">Local OS/build applicability for supplied research mappings. ResearchLead remains unresolved; NotAffected is outside the bundled affected scope; StaleMapping is outdated intelligence.</p>
+    <table><tr><th>Driver</th><th>Version</th><th>CVE</th><th>Status</th><th>Confidence</th><th>Current OS</th><th>Current build</th><th>Affected range</th><th>CVSS</th><th>KEV</th><th>Reason</th></tr>{leadrows}</table>
+    <p><a href="/fleet">Fleet Comparison</a> &nbsp; | &nbsp; <a href="/packages">Package Drift</a> &nbsp; | &nbsp; <a href="/remediation">Remediation Tracking</a></p>
     <h2>Changes</h2><table><tr><th>Received</th><th>Type</th><th>Severity</th><th>Data</th></tr>{crows}</table></body></html>"""
 
 

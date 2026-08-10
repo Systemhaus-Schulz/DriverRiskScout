@@ -56,7 +56,7 @@ function Merge-DRSHashtable {
 
 function Get-DRSDefaultConfig {
     return [ordered]@{
-        Version = 1
+        Version = 3.1
         Mode = 'Local'
         Identity = [ordered]@{ Site = ''; Tags = @() }
         Scan = [ordered]@{
@@ -73,7 +73,34 @@ function Get-DRSDefaultConfig {
             EnableExploitIntel = $true
             EnableExploitIntelOnline = $false
             ExploitDbPath = 'profiles\exploit-db.json'
+            EnableCveApplicability = $true
+            EnableCveApplicabilityOnline = $false
+            CveApplicabilityDbPath = 'profiles\cve-applicability.json'
             GenerateSigmaRules = $true
+        }
+        Intelligence = [ordered]@{
+            Enabled = $true
+            UpdateOnScan = $true
+            TtlHours = 24
+            TimeoutSeconds = 30
+            LolDriversUrl = 'https://www.loldrivers.io/api/drivers.json'
+            CisaKevUrl = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json'
+            MicrosoftBlocklistUrl = 'https://aka.ms/VulnerableDriverBlockList'
+            EnableKev = $true
+            EnableMicrosoftCoverage = $true
+            EnablePolicySimulation = $true
+            EnableDriverLineage = $true
+            EnableSignerIntelligence = $true
+            EnableRemediationPlanner = $true
+            EnableEvidenceGraph = $true
+        }
+        PackageIntelligence = [ordered]@{
+            Enabled = $true
+            EnableCatalogMembershipVerification = $true
+            MaxCatalogFilesToVerify = 50
+            MaxPackageFilesToHash = 500
+            EnableDismMetadata = $true
+            GoldenBaselinePath = ''
         }
         Output = [ordered]@{
             Root = 'C:\ProgramData\DriverRiskScout\Reports'

@@ -17,7 +17,7 @@ function Get-DRSInstalledApplications {
 }
 
 function Get-DRSSecurityProducts {
-    param([string]$ProfilePath,[array]$DriverInventory=@())
+    param([string]$ProfilePath,[AllowNull()][AllowEmptyCollection()][array]$DriverInventory=@())
 
     $profiles=@()
     if($ProfilePath -and (Test-Path $ProfilePath -PathType Leaf)){

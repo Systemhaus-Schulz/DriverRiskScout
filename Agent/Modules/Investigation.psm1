@@ -308,7 +308,7 @@ function Get-DRSInvestigationConclusion {
 }
 
 function New-DRSInvestigationRecords {
-    param([array]$Findings,$Protection,$AppControl)
+    param([AllowNull()][AllowEmptyCollection()][array]$Findings=@(),$Protection,$AppControl)
 
     foreach($f in @($Findings)){
         $match=@(Get-DRSMatchEvidence $f)
@@ -332,7 +332,7 @@ function New-DRSInvestigationRecords {
 
 function New-DRSInvestigationPages {
     param(
-        [array]$Findings,
+        [AllowNull()][AllowEmptyCollection()][array]$Findings=@(),
         [string]$Directory,
         [string]$ToolVersion,
         $Protection,

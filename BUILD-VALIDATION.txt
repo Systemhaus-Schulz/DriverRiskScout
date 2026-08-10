@@ -1,26 +1,61 @@
-DriverRiskScout 2.3.5 - BUILD VALIDATION
+DriverRiskScout 3.1.0 - BUILD VALIDATION
 ================================================
 
-PASS  ExploitIntel accepts zero findings
-PASS  ExploitIntel inventory correlation accepts zero inventory
-PASS  Main orchestration skips only finding enrichment when findings=0
-PASS  Full inventory research correlation still executes when findings=0
-PASS  Sigma generator accepts zero findings and returns zero rules
-PASS  Empty research/investigation JSON uses valid array serialization
-PASS  Native zero-findings clean-host regression added
-PASS  PowerShell 7.6 fixes from 2.3.1-2.3.4 retained
-PASS  JSON validation
-PASS  Wazuh XML validation
-PASS  Python compile: Server/app.py
-PASS  Collector pytest: [32m.[0m[32m                                                                        [100%][0m | [32m[32m[1m1 passed[0m[32m in 1.00s[0m[0m
+PASS  Version/schema 3.1
+PASS  Driver Package Intelligence module
+PASS  Structured PnPUtil XML inventory path
+PASS  CIM/DISM fallback mapping when structured PnPUtil inventory is unavailable
+PASS  INF metadata extraction
+PASS  CAT Authenticode assessment
+PASS  Optional SignTool catalog-membership verification
+PASS  PnP device / hardware-ID mapping
+PASS  Unused package assessment with source confidence
+PASS  Device problem detection
+PASS  Code Integrity Decision Analyzer
+PASS  Package hardware-exposure score
+PASS  Deterministic package fingerprint + fingerprint-completeness evidence
+PASS  Golden package baseline / explicit write / compare
+PASS  Same-version/different-fingerprint high-confidence drift rule
+PASS  Package trust graph
+PASS  Package-level remediation guidance
+PASS  Fleet Package Drift API/UI
+PASS  Wazuh rules 111080-111082
+PASS  report-v3.1 / HTML-v3.1 plus v3/v2 compatibility aliases
+PASS  JSON profiles/config parse
+PASS  Wazuh XML parse
+PASS  PowerShell delimiter/lexical regression check
+PASS  No new PowerShell $Matches automatic-variable collision
+PASS  Safety scan: no package removal/install, driver load/control, IOCTL, PoC execution or security-policy mutation in new 3.1 code
+PASS  Python source compile
+PASS  Collector pytest: [32m.[0m[32m                                                                        [100%][0m | [32m[32m[1m1 passed[0m[32m in 0.50s[0m[0m
 
-Root cause:
-A clean scan can legitimately produce an empty prioritized-findings collection.
-Add-DRSExploitIntel declared Findings as a Mandatory array without AllowEmptyCollection,
-so PowerShell rejected the call before the function body ran.
-
-Native Windows validation:
+Native Windows validation is still required because pwsh is not installed in the Linux build environment:
     .\Test-DriverRiskScout.ps1
 
-Expected additional line:
-    Zero-findings clean-host regression: OK
+Expected new line:
+    DriverRiskScout 3.1 package intelligence regression: OK
+
+Golden baseline examples:
+    .\DriverRiskScout.ps1 -WritePackageBaselinePath C:\Baselines\DL380-G10-packages.json
+    .\DriverRiskScout.ps1 -PackageBaselinePath C:\Baselines\DL380-G10-packages.json
+
+Primary 3.1 outputs:
+    report-v3.1.json
+    DriverRiskScout-v3.1-report.html
+    driver-packages.csv/json
+    device-problems.csv/json
+    code-integrity-decisions.csv/json
+    package-trust-graph.json
+    package-baseline-diff.csv/json
+    policy-simulation.csv/json
+    driver-lineage.csv/json
+    signer-intelligence.csv/json
+    remediation-plan.csv/json
+    evidence-graph.json
+
+Interpretation guardrails:
+- Hardware Exposure is operational exposure, not vulnerability/exploitability.
+- CatalogSignatureValidMembershipNotVerified means catalog signature state was checked but file membership was not proven.
+- Unused=true is only asserted when structured PnPUtil device counts are available.
+- SameVersionDifferentFingerprint is high confidence only when fingerprint completeness is comparable and not MetadataOnly.
+- Remediation is guidance only; DriverRiskScout does not delete packages or modify DriverStore.

@@ -1,5 +1,67 @@
 # Changelog
 
+## 3.1.0
+- Added Driver Package Intelligence based on structured PnPUtil XML plus CIM/DISM metadata.
+- Added package provenance: published INF, original INF, provider, class, version, DriverStore root, package files and bound PnP devices.
+- Added INF metadata extraction including CatalogFile, Provider, Class, ClassGuid, DriverVer and hardware-ID indicators.
+- Added catalog signature assessment and optional SignTool catalog-membership verification.
+- Added package trust states: Verified, CatalogSignatureValidMembershipNotVerified, CatalogMissing, CatalogSignatureIssue and CatalogMembershipFailure.
+- Added PnP device mapping and device-problem detection using Win32_PnPSignedDriver / Win32_PnPEntity.
+- Added unused third-party driver-package detection from PnPUtil device counts.
+- Added package hardware-exposure score, kept separate from vulnerability/exploitability scoring.
+- Added Code Integrity Decision Analyzer for existing Code Integrity telemetry.
+- Added deterministic package fingerprint using normalized package identity plus INF/CAT/package-file hashes.
+- Added explicit Golden Package Baseline write/compare workflow and same-version/different-fingerprint drift detection.
+- Added package trust graph linking package -> INF -> catalog -> files -> devices.
+- Added package-level remediation guidance without automatic removal.
+- Added Collector Fleet Package Drift page/API with cross-host fingerprint/version comparison.
+- Added Wazuh rules 111080-111082 for package trust issues, PnP device problems and golden package-baseline drift.
+- Added report-v3.1.json and DriverRiskScout-v3.1-report.html while retaining v3/v2 compatibility aliases.
+- Retains all DriverRiskScout 3.0 intelligence, KEV, Microsoft blocklist, timeline, lineage, signer, remediation and fleet features.
+- No driver/package removal, DriverStore modification, driver loading, IOCTL execution, PoC execution or security-policy mutation was added.
+
+## 3.0.0
+- Added unified Intelligence Update Engine with cached LOLDrivers, CISA KEV and Microsoft Vulnerable Driver Blocklist snapshots plus on-demand NVD metadata.
+- Added source manifest with fetch time, SHA256, status, errors and cache reuse.
+- Added Microsoft blocklist freshness/coverage analysis and local-vs-latest coverage-gap candidates.
+- Added read-only policy simulation for latest Microsoft recommended block rules versus current scan coverage and local protection posture.
+- Added live CISA KEV enrichment without folding KEV status into CVSS.
+- Added live LOLDrivers exact installed-hash correlation.
+- Expanded driver timeline with Sysmon Event ID 6, Code Integrity, driver-install and Service Control Manager telemetry.
+- Added driver lineage analysis across DriverStore/System32 copies and versions, including retained historical vulnerable/blocked copies.
+- Added local signer intelligence: peer-driver counts, vulnerable/blocked peer correlation, signature health and explainable local signer-risk score.
+- Added remediation planner with urgency, action type, reboot likelihood, business-impact context, safe validation commands and supported remediation workflow.
+- Added explainability evidence graph JSON and local/server evidence views.
+- Added Collector Fleet Comparison page/API with latest per-host KEV, policy-gap, lineage, signer and protection posture.
+- Added Collector Remediation Tracking page/API that marks host+driver-hash findings Open or Resolved based on each host's latest snapshot.
+- Added Wazuh rules 111070-111073 for KEV findings, Microsoft blocklist coverage gaps, vulnerable lineage and elevated local signer correlation.
+- Added report-v3.json, DriverRiskScout-v3-report.html and wazuh-v3.ndjson while retaining v2 filename aliases for compatibility.
+- Retains CVE Applicability Engine and all 2.3.x/2.4.0 PowerShell 7.6 and zero-findings fixes.
+- No driver loading, IOCTL execution, PoC execution or security-policy modification was added.
+
+## 2.4.0
+- Added CVE Applicability Engine with Confirmed / Affected / ResearchLead / NotAffected / StaleMapping states.
+- Added Windows release/build identity including 24H2/26100, 25H2/26200 and 26H1/28000 mappings.
+- Added curated applicability rules for CVE-2023-21768, CVE-2020-0796, CVE-2022-37969 and the stale tpm.sys mapping for CVE-2023-29360.
+- Added read-only UBR/DisplayVersion collection for full OS build comparison.
+- Added cve-applicability.csv and cve-applicability.json.
+- HTML and Collector host pages now show applicability status, confidence, local OS/build, affected range, KEV flag and reason.
+- NVD client now uses the current cveIds query parameter instead of deprecated cveId.
+- Added Wazuh cve_applicability events and rules 111061/111062.
+- Added offline regression tests for Windows 11 25H2 false-positive suppression, stale TPM mapping detection, scoped closed-release behavior and disabled-engine report safety.
+- Retains all 2.3.6 clean-host and PowerShell 7.6 fixes.
+- No exploit execution, driver loading or IOCTL activity added.
+
+## 2.3.6
+- Fixed the remaining zero-findings clean-host pipeline paths.
+- RiskEngine, Exploitability, Investigation, LabValidation, ExploitIntel and Sigma now explicitly accept empty findings collections.
+- Additional inventory/event array parameters were made empty-safe where a clean system can legitimately return no records.
+- Main orchestration uses explicit zero-findings branches for exploitability, investigation records/pages, lab validation and Sigma.
+- Added full zero-findings pipeline regression test across all affected modules.
+- Startup now prints DriverRiskScout version and the exact entry-script path.
+- Error output now reports the originating script, line, command and stack instead of only the global catch line.
+- No vulnerability scoring or classification semantics changed.
+
 ## 2.3.5
 - Fixed clean-host scans with zero prioritized findings.
 - Exploit Intelligence now accepts an empty findings collection and returns zero results instead of terminating the scan.
